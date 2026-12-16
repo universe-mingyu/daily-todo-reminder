@@ -58,13 +58,17 @@
     display: inline; margin-right: 8px;
     letter-spacing: 1px; color: #bcb4a5;
   }
-  .poem-line {
-    display: inline; white-space: normal; color: #bdb6a8;
+  /* 整首诗正文：按联分行，全文展示，不省略不滚动 */
+  .poem-body {
+    display: block; margin-top: 3px;
+    white-space: pre-line;
+    letter-spacing: .6px; color: #b3ac9e;
     font-family: "Songti SC", "STSong", "SimSun", serif;
     word-break: break-word; overflow-wrap: anywhere;
   }
-  .poem-text {
-    display: inline; white-space: normal; letter-spacing: .6px; color: #b3ac9e;
+  .poem-line {
+    display: block; margin-top: 4px; white-space: normal; color: #a49d8f;
+    font-size: 10.5px; letter-spacing: .5px;
     font-family: "Songti SC", "STSong", "SimSun", serif;
     word-break: break-word; overflow-wrap: anywhere;
   }
@@ -388,7 +392,8 @@
     .poem { padding: 0 2px; }
     .poem-scroll { font-size: 11px; line-height: 1.7; }
     .poem-label { margin-right: 6px; }
-    .poem-text { font-size: 11px; letter-spacing: .4px; }
+    .poem-body { font-size: 11px; letter-spacing: .4px; }
+    .poem-line { font-size: 10px; }
   }
 </style>
 </head>
@@ -415,8 +420,8 @@
   <section class="poem" id="poemCard" aria-label="今日诗词">
     <div class="poem-scroll" id="poemScroll">
       <span class="poem-label">今日诗词</span>
-      <span class="poem-text" id="poemText"></span>
-      <span class="poem-line" id="poemLine">—</span>
+      <div class="poem-body" id="poemText"></div>
+      <div class="poem-line" id="poemLine">—</div>
     </div>
   </section>
 
@@ -1543,19 +1548,11 @@
   var poemLineEl = document.getElementById('poemLine');
   var poemTextEl = document.getElementById('poemText');
 
-  // 诗词为常驻展开的单行展示，不再有折叠状态，也不再读写任何折叠状态键；
-  // 也不再保留日期导航与日期标记，展示内容只由「联网接口 + 当日天气」决定
+  // 诗词为常驻展开的整首展示：正文按诗行逐行排布、全文不截断；
+  // 选诗只由「当日日期 + 当日天气类别」决定，数据来自页面内置的整诗库，不依赖任何网络接口
 
-  /* ---------- 联网诗词：今日诗词接口（公开、跨域开放、无需密钥） ---------- */
-  var POEM_API = 'https://v1.jinrishici.com/all.json';
-  var POEM_CACHE_KEY = 'today_poem_weather_v1';
-  var POEM_REQ_TIMEOUT = 5000;      // 单次请求超时
-  var POEM_TOTAL_BUDGET = 12000;    // 候选池整体预算
-  var POEM_CONCURRENCY = 3;         // 并发路数（接口对突发有限制，过高会被 403）
-  var POEM_GAP = 250;               // 批次间隔
-  var POEM_MAX_CANDIDATES = 10;     // 候选池最多拉取条数
-  var POEM_WINDOW = 5200;           // 接口限流窗口
-  var POEM_PER_WINDOW = 5;          // 单窗口允许请求数（实测约 5 次 / 5 秒）
+  /* ---------- 今日诗词：内置整诗库（按天气类别选全文，无网络依赖） ---------- */
+  var POEM_CACHE_KEY = 'today_poem_full_v1';     // 整首缓存：{ date, cat, title, author, paras[] }
 
   // 天气类别 → 关键词：tag 用于 category 标签命中，keys 用于正文强命中，loose 为放宽词
   var POEM_CATS = {
@@ -1566,6 +1563,75 @@
     cloudy: { name: '云', tag: ['云'], keys: ['云'], loose: ['岫', '岚', '霞', '白云', '浮云', '云海', '云影'] },
     overcast: { name: '阴', tag: ['阴', '霾'], keys: ['阴', '霾'], loose: ['阴云', '愁云', '黑云', '乌云', '黄云', '欲雨', '山雨欲来', '云横', '野云', '云霏', '霭'] },
     fog: { name: '雾', tag: ['雾', '霾'], keys: ['雾', '霾'], loose: ['烟波', '烟雨', '烟笼', '烟柳', '烟销', '烟如织', '烟雾', '雾凇', '濛', '薄雾', '岚气', '山气'] }
+  };
+
+  // 内置整首诗词库：按 7 类天气分组，每首均为完整全诗（按联分行，全文展示）
+  var POEM_LIB = {
+    '雪': [
+      { t: '江雪', a: '柳宗元', p: ['千山鸟飞绝，万径人踪灭。', '孤舟蓑笠翁，独钓寒江雪。'] },
+      { t: '终南望余雪', a: '祖咏', p: ['终南阴岭秀，积雪浮云端。', '林表明霁色，城中增暮寒。'] },
+      { t: '逢雪宿芙蓉山主人', a: '刘长卿', p: ['日暮苍山远，天寒白屋贫。', '柴门闻犬吠，风雪夜归人。'] },
+      { t: '春雪', a: '刘方平', p: ['飞雪带春风，徘徊乱绕空。', '君看似花处，偏在洛城东。'] },
+      { t: '别董大', a: '高适', p: ['千里黄云白日曛，北风吹雁雪纷纷。', '莫愁前路无知己，天下谁人不识君？'] },
+      { t: '问刘十九', a: '白居易', p: ['绿蚁新醅酒，红泥小火炉。', '晚来天欲雪，能饮一杯无？'] },
+      { t: '夜雪', a: '白居易', p: ['已讶衾枕冷，复见窗户明。', '夜深知雪重，时闻折竹声。'] },
+      { t: '白雪歌送武判官归京', a: '岑参', p: ['北风卷地白草折，胡天八月即飞雪。', '忽如一夜春风来，千树万树梨花开。', '散入珠帘湿罗幕，狐裘不暖锦衾薄。', '将军角弓不得控，都护铁衣冷难著。', '瀚海阑干百丈冰，愁云惨淡万里凝。', '中军置酒饮归客，胡琴琵琶与羌笛。', '纷纷暮雪下辕门，风掣红旗冻不翻。', '轮台东门送君去，去时雪满天山路。', '山回路转不见君，雪上空留马行处。'] },
+    ],
+    '雨': [
+      { t: '春夜喜雨', a: '杜甫', p: ['好雨知时节，当春乃发生。', '随风潜入夜，润物细无声。', '野径云俱黑，江船火独明。', '晓看红湿处，花重锦官城。'] },
+      { t: '早春呈水部张十八员外', a: '韩愈', p: ['天街小雨润如酥，草色遥看近却无。', '最是一年春好处，绝胜烟柳满皇都。'] },
+      { t: '清明', a: '杜牧', p: ['清明时节雨纷纷，路上行人欲断魂。', '借问酒家何处有？牧童遥指杏花村。'] },
+      { t: '山居秋暝', a: '王维', p: ['空山新雨后，天气晚来秋。', '明月松间照，清泉石上流。', '竹喧归浣女，莲动下渔舟。', '随意春芳歇，王孙自可留。'] },
+      { t: '春晓', a: '孟浩然', p: ['春眠不觉晓，处处闻啼鸟。', '夜来风雨声，花落知多少。'] },
+      { t: '夜雨寄北', a: '李商隐', p: ['君问归期未有期，巴山夜雨涨秋池。', '何当共剪西窗烛，却话巴山夜雨时。'] },
+      { t: '送元二使安西', a: '王维', p: ['渭城朝雨浥轻尘，客舍青青柳色新。', '劝君更尽一杯酒，西出阳关无故人。'] },
+      { t: '滁州西涧', a: '韦应物', p: ['独怜幽草涧边生，上有黄鹂深树鸣。', '春潮带雨晚来急，野渡无人舟自横。'] },
+      { t: '约客', a: '赵师秀', p: ['黄梅时节家家雨，青草池塘处处蛙。', '有约不来过夜半，闲敲棋子落灯花。'] },
+      { t: '临安春雨初霁', a: '陆游', p: ['世味年来薄似纱，谁令骑马客京华。', '小楼一夜听春雨，深巷明朝卖杏花。', '矮纸斜行闲作草，晴窗细乳戏分茶。', '素衣莫起风尘叹，犹及清明可到家。'] },
+      { t: '咸阳值雨', a: '温庭筠', p: ['咸阳桥上雨如悬，万点空蒙隔钓船。', '还似洞庭春水色，晚云将入岳阳天。'] },
+    ],
+    '雷': [
+      { t: '无题', a: '李商隐', p: ['飒飒东风细雨来，芙蓉塘外有轻雷。', '金蟾啮鏁烧香入，玉虎牵丝汲井回。', '贾氏窥帘韩掾少，宓妃留枕魏王才。', '春心莫共花争发，一寸相思一寸灰。'] },
+      { t: '塞下曲', a: '卢纶', p: ['野幕敞琼筵，羌戎贺劳旋。', '醉和金甲舞，雷鼓动山川。'] },
+      { t: '有美堂暴雨', a: '苏轼', p: ['游人脚底一声雷，满座顽云拨不开。', '天外黑风吹海立，浙东飞雨过江来。', '十分潋滟金樽凸，千杖敲铿羯鼓催。', '唤起谪仙泉洒面，倒倾鲛室泻琼瑰。'] },
+      { t: '春日', a: '秦观', p: ['一夕轻雷落万丝，霁光浮瓦碧参差。', '有情芍药含春泪，无力蔷薇卧晓枝。'] },
+      { t: '十一月四日风雨大作', a: '陆游', p: ['僵卧孤村不自哀，尚思为国戍轮台。', '夜阑卧听风吹雨，铁马冰河入梦来。'] },
+      { t: '十一月四日风雨大作', a: '陆游', p: ['僵卧孤村不自哀，尚思为国戍轮台。', '夜阑卧听风吹雨，铁马冰河入梦来。'] },
+    ],
+    '晴': [
+      { t: '新晴野望', a: '王维', p: ['新晴原野旷，极目无氛垢。', '郭门临渡头，村树连谿口。', '白水明田外，碧峰出山后。', '农月无闲人，倾家事南亩。'] },
+      { t: '绝句', a: '杜甫', p: ['两个黄鹂鸣翠柳，一行白鹭上青天。', '窗含西岭千秋雪，门泊东吴万里船。'] },
+      { t: '饮湖上初晴后雨', a: '苏轼', p: ['水光潋滟晴方好，山色空蒙雨亦奇。', '欲把西湖比西子，淡妆浓抹总相宜。'] },
+      { t: '晓出净慈寺送林子方', a: '杨万里', p: ['毕竟西湖六月中，风光不与四时同。', '接天莲叶无穷碧，映日荷花别样红。'] },
+      { t: '钱塘湖春行', a: '白居易', p: ['孤山寺北贾亭西，水面初平云脚低。', '几处早莺争暖树，谁家新燕啄春泥。', '乱花渐欲迷人眼，浅草才能没马蹄。', '最爱湖东行不足，绿杨阴里白沙堤。'] },
+      { t: '题西林壁', a: '苏轼', p: ['横看成岭侧成峰，远近高低各不同。', '不识庐山真面目，只缘身在此山中。'] },
+      { t: '初晴落景', a: '太宗皇帝', p: ['晚霞聊自怡，初晴弥可喜。', '日晃百花色，风动千林翠。', '池鱼跃不同，园鸟声还异。', '寄言博通者，知予物外志。'] },
+      { t: '登鹳雀楼', a: '王之涣', p: ['白日依山尽，黄河入海流。', '欲穷千里目，更上一层楼。'] },
+    ],
+    '云': [
+      { t: '终南山', a: '王维', p: ['太乙近天都，连山接海隅。', '白云回望合，青霭入看无。', '分野中峰变，阴晴众壑殊。', '欲投人处宿，隔水问樵夫。'] },
+      { t: '黄鹤楼', a: '崔颢', p: ['昔人已乘黄鹤去，此地空余黄鹤楼。', '黄鹤一去不复返，白云千载空悠悠。', '晴川历历汉阳树，芳草萋萋鹦鹉洲。', '日暮乡关何处是？烟波江上使人愁。'] },
+      { t: '早发白帝城', a: '李白', p: ['朝辞白帝彩云间，千里江陵一日还。', '两岸猿声啼不住，轻舟已过万重山。'] },
+      { t: '山行', a: '杜牧', p: ['远目寒山石径斜，白云生处有人家。', '停车坐爱枫林晚，霜叶红于二月花。'] },
+      { t: '寻隐者不遇', a: '贾岛', p: ['松下问童子，言师采药去。', '只在此山中，云深不知处。'] },
+      { t: '望岳', a: '杜甫', p: ['岱宗夫如何？齐鲁青未了。', '造化钟神秀，阴阳割昏晓。', '荡胸生层云，决眦入归鸟。', '会当凌绝顶，一览众山小。'] },
+      { t: '独坐敬亭山', a: '李白', p: ['众鸟高飞尽，孤云独去闲。', '相看两不厌，只有敬亭山。'] },
+    ],
+    '阴': [
+      { t: '游山西村', a: '陆游', p: ['莫笑农家腊酒浑，丰年留客足鸡豚。', '山重水复疑无路，柳暗花明又一村。', '箫鼓追随春社近，衣冠简朴古风存。', '从今若许闲乘月，拄杖无时夜叩门。'] },
+      { t: '枫桥夜泊', a: '张继', p: ['月落乌啼霜满天，江枫渔火对愁眠。', '姑苏城外寒山寺，夜半钟声到客船。'] },
+      { t: '寒食', a: '韩翃', p: ['春城无处不飞花，寒食东风御柳斜。', '日暮汉宫传蜡烛，轻烟散入五侯家。'] },
+      { t: '宿新市徐公店', a: '杨万里', p: ['篱落疏疏一径深，树头新绿未成阴。', '儿童急走追黄蝶，飞入菜花无处寻。'] },
+      { t: '十一月四日风雨大作', a: '陆游', p: ['风卷江湖雨暗村，四山声作海涛翻。', '溪柴火软蛮毡暖，我与狸奴不出门。'] },
+    ],
+    '雾': [
+      { t: '泊秦淮', a: '杜牧', p: ['烟笼寒水月笼沙，夜泊秦淮近酒家。', '商女不知亡国恨，隔江犹唱后庭花。'] },
+      { t: '台城', a: '韦庄', p: ['江雨霏霏江草齐，六朝如梦鸟空啼。', '无情最是台城柳，依旧烟笼十里堤。'] },
+      { t: '月夜', a: '杜甫', p: ['今夜鄜州月，闺中只独看。', '遥怜小儿女，未解忆长安。', '香雾云鬟湿，清辉玉臂寒。', '何时倚虚幌，双照泪痕干。'] },
+      { t: '初发扬子寄元大校书', a: '韦应物', p: ['凄凄去亲爱，泛泛入烟雾。', '归棹洛阳人，残钟广陵树。', '今朝此为别，何处还相遇。', '世事波上舟，沿洄安得住。'] },
+      { t: '花非花', a: '白居易', p: ['花非花，雾非雾。夜半来，天明去。', '来如春梦几多时，去似朝云无觅处。'] },
+      { t: '雾', a: '李峤', p: ['曹公迷楚泽，汉帝出平城。', '涿鹿妖氛静，丹山霁色明。', '类烟飞稍重，方雨散还轻。', '倘入非熊兆，宁思玄豹情。'] },
+    ]
   };
 
   // 本地天气兜底库：7 类各 13 首以上经典诗词，全部与对应天气相关
@@ -1603,150 +1669,46 @@
     return ((diff % n) + n) % n;
   }
 
-  // 本地天气相关兜底库：接口不可用 / 候选全不相关时，仍给出与当日天气相关的名句
-  var POEM_FALLBACK = {
-    '雪': [
-    { c: '千山鸟飞绝，万径人踪灭。孤舟蓑笠翁，独钓寒江雪。', t: '江雪', a: '柳宗元' },
-    { c: '墙角数枝梅，凌寒独自开。遥知不是雪，为有暗香来。', t: '梅花', a: '王安石' },
-    { c: '忽如一夜春风来，千树万树梨花开。', t: '白雪歌送武判官归京', a: '岑参' },
-    { c: '燕山雪花大如席，片片吹落轩辕台。', t: '北风行', a: '李白' },
-    { c: '窗含西岭千秋雪，门泊东吴万里船。', t: '绝句', a: '杜甫' },
-    { c: '欲渡黄河冰塞川，将登太行雪满山。', t: '行路难', a: '李白' },
-    { c: '千里黄云白日曛，北风吹雁雪纷纷。', t: '别董大', a: '高适' },
-    { c: '柴门闻犬吠，风雪夜归人。', t: '逢雪宿芙蓉山主人', a: '刘长卿' },
-    { c: '晚来天欲雪，能饮一杯无。', t: '问刘十九', a: '白居易' },
-    { c: '夜深知雪重，时闻折竹声。', t: '夜雪', a: '白居易' },
-    { c: '五月天山雪，无花只有寒。', t: '塞下曲', a: '李白' },
-    { c: '六出飞花入户时，坐看青竹变琼枝。', t: '对雪', a: '高骈' },
-    { c: '白雪却嫌春色晚，故穿庭树作飞花。', t: '春雪', a: '韩愈' },
-    { c: '乱云低薄暮，急雪舞回风。', t: '对雪', a: '杜甫' }
-    ],
-    '雨': [
-    { c: '好雨知时节，当春乃发生。随风潜入夜，润物细无声。', t: '春夜喜雨', a: '杜甫' },
-    { c: '天街小雨润如酥，草色遥看近却无。', t: '早春呈水部张十八员外', a: '韩愈' },
-    { c: '清明时节雨纷纷，路上行人欲断魂。', t: '清明', a: '杜牧' },
-    { c: '空山新雨后，天气晚来秋。', t: '山居秋暝', a: '王维' },
-    { c: '夜来风雨声，花落知多少。', t: '春晓', a: '孟浩然' },
-    { c: '君问归期未有期，巴山夜雨涨秋池。', t: '夜雨寄北', a: '李商隐' },
-    { c: '青箬笠，绿蓑衣，斜风细雨不须归。', t: '渔歌子', a: '张志和' },
-    { c: '沾衣欲湿杏花雨，吹面不寒杨柳风。', t: '绝句', a: '志南' },
-    { c: '渭城朝雨浥轻尘，客舍青青柳色新。', t: '送元二使安西', a: '王维' },
-    { c: '小楼一夜听春雨，深巷明朝卖杏花。', t: '临安春雨初霁', a: '陆游' },
-    { c: '咸阳桥上雨如悬，万点空濛隔钓船。', t: '咸阳值雨', a: '温庭筠' },
-    { c: '春潮带雨晚来急，野渡无人舟自横。', t: '滁州西涧', a: '韦应物' },
-    { c: '夜阑卧听风吹雨，铁马冰河入梦来。', t: '十一月四日风雨大作', a: '陆游' },
-    { c: '黄梅时节家家雨，青草池塘处处蛙。', t: '约客', a: '赵师秀' }
-    ],
-    '雷': [
-    { c: '游人脚底一声雷，满座顽云拨不开。', t: '有美堂暴雨', a: '苏轼' },
-    { c: '九州生气恃风雷，万马齐喑究可哀。', t: '己亥杂诗', a: '龚自珍' },
-    { c: '飞湍瀑流争喧豗，砯崖转石万壑雷。', t: '蜀道难', a: '李白' },
-    { c: '殷其雷，在南山之阳。', t: '诗经·召南·殷其雷', a: '佚名' },
-    { c: '雷车驾雨龙尽起，电行半空如狂矢。', t: '广阳山道中', a: '李攀龙' },
-    { c: '江村入夏多雷雨，晓作狂霖晚又晴。', t: '暴雨', a: '韦庄' },
-    { c: '巫峡中宵动，沧江十月雷。', t: '雷', a: '杜甫' },
-    { c: '列缺霹雳，丘峦崩摧。洞天石扉，訇然中开。', t: '梦游天姥吟留别', a: '李白' },
-    { c: '雷惊天地龙蛇蛰，雨足郊原草木柔。', t: '清明', a: '黄庭坚' },
-    { c: '一夕轻雷落万丝，霁光浮瓦碧参差。', t: '春日', a: '秦观' },
-    { c: '飒飒东风细雨来，芙蓉塘外有轻雷。', t: '无题', a: '李商隐' },
-    { c: '微雨众卉新，一雷惊蛰始。', t: '观田家', a: '韦应物' }
-    ],
-    '晴': [
-    { c: '晴川历历汉阳树，芳草萋萋鹦鹉洲。', t: '黄鹤楼', a: '崔颢' },
-    { c: '水光潋滟晴方好，山色空蒙雨亦奇。', t: '饮湖上初晴后雨', a: '苏轼' },
-    { c: '连雨不知春去，一晴方觉夏深。', t: '喜晴', a: '范成大' },
-    { c: '晴空一鹤排云上，便引诗情到碧霄。', t: '秋词', a: '刘禹锡' },
-    { c: '日出江花红胜火，春来江水绿如蓝。', t: '忆江南', a: '白居易' },
-    { c: '迟日江山丽，春风花草香。', t: '绝句', a: '杜甫' },
-    { c: '阳春布德泽，万物生光辉。', t: '长歌行', a: '汉乐府' },
-    { c: '接天莲叶无穷碧，映日荷花别样红。', t: '晓出净慈寺送林子方', a: '杨万里' },
-    { c: '久雨巫山暗，新晴锦绣文。', t: '晴二首', a: '杜甫' },
-    { c: '天意怜幽草，人间重晚晴。', t: '晚晴', a: '李商隐' },
-    { c: '新晴原野旷，极目无氛垢。', t: '新晴野望', a: '王维' },
-    { c: '日暖桑麻光似泼，风来蒿艾气如薰。', t: '浣溪沙', a: '苏轼' },
-    { c: '晴日暖风生麦气，绿阴幽草胜花时。', t: '初夏即事', a: '王安石' },
-    { c: '春山暖日和风，阑干楼阁帘栊。', t: '天净沙·春', a: '白朴' }
-    ],
-    '云': [
-    { c: '众鸟高飞尽，孤云独去闲。', t: '独坐敬亭山', a: '李白' },
-    { c: '远上寒山石径斜，白云生处有人家。', t: '山行', a: '杜牧' },
-    { c: '只在此山中，云深不知处。', t: '寻隐者不遇', a: '贾岛' },
-    { c: '行到水穷处，坐看云起时。', t: '终南别业', a: '王维' },
-    { c: '黄鹤一去不复返，白云千载空悠悠。', t: '黄鹤楼', a: '崔颢' },
-    { c: '明月出天山，苍茫云海间。', t: '关山月', a: '李白' },
-    { c: '月下飞天镜，云生结海楼。', t: '渡荆门送别', a: '李白' },
-    { c: '不畏浮云遮望眼，自缘身在最高层。', t: '登飞来峰', a: '王安石' },
-    { c: '荡胸生层云，决眦入归鸟。', t: '望岳', a: '杜甫' },
-    { c: '云横秦岭家何在，雪拥蓝关马不前。', t: '左迁至蓝关示侄孙湘', a: '韩愈' },
-    { c: '朝辞白帝彩云间，千里江陵一日还。', t: '早发白帝城', a: '李白' },
-    { c: '白云回望合，青霭入看无。', t: '终南山', a: '王维' },
-    { c: '孤山寺北贾亭西，水面初平云脚低。', t: '钱塘湖春行', a: '白居易' },
-    { c: '云无心以出岫，鸟倦飞而知还。', t: '归去来兮辞', a: '陶渊明' }
-    ],
-    '阴': [
-    { c: '漠漠轻寒上小楼，晓阴无赖似穷秋。', t: '浣溪沙', a: '秦观' },
-    { c: '天阴雨湿声啾啾。', t: '兵车行', a: '杜甫' },
-    { c: '瀚海阑干百丈冰，愁云惨淡万里凝。', t: '白雪歌送武判官归京', a: '岑参' },
-    { c: '溪云初起日沉阁，山雨欲来风满楼。', t: '咸阳城东楼', a: '许浑' },
-    { c: '黑云翻墨未遮山，白雨跳珠乱入船。', t: '六月二十七日望湖楼醉书', a: '苏轼' },
-    { c: '黑云压城城欲摧，甲光向日金鳞开。', t: '雁门太守行', a: '李贺' },
-    { c: '云青青兮欲雨，水澹澹兮生烟。', t: '梦游天姥吟留别', a: '李白' },
-    { c: '阴风怒号，浊浪排空。', t: '岳阳楼记', a: '范仲淹' },
-    { c: '云横秦岭家何在，雪拥蓝关马不前。', t: '左迁至蓝关示侄孙湘', a: '韩愈' },
-    { c: '暮霭沉沉楚天阔。', t: '雨霖铃', a: '柳永' },
-    { c: '野云万里无城郭，雨雪纷纷连大漠。', t: '古从军行', a: '李颀' },
-    { c: '霰雪纷其无垠兮，云霏霏而承宇。', t: '九章·涉江', a: '屈原' },
-    { c: '分野中峰变，阴晴众壑殊。', t: '终南山', a: '王维' }
-    ],
-    '雾': [
-    { c: '雾失楼台，月迷津渡，桃源望断无寻处。', t: '踏莎行', a: '秦观' },
-    { c: '天接云涛连晓雾，星河欲转千帆舞。', t: '渔家傲', a: '李清照' },
-    { c: '晓雾将歇，猿鸟乱鸣。', t: '答谢中书书', a: '陶弘景' },
-    { c: '薄雾浓云愁永昼，瑞脑消金兽。', t: '醉花阴', a: '李清照' },
-    { c: '雾凇沆砀，天与云与山与水，上下一白。', t: '湖心亭看雪', a: '张岱' },
-    { c: '烟笼寒水月笼沙，夜泊秦淮近酒家。', t: '泊秦淮', a: '杜牧' },
-    { c: '烟销日出不见人，欸乃一声山水绿。', t: '渔翁', a: '柳宗元' },
-    { c: '烟柳画桥，风帘翠幕，参差十万人家。', t: '望海潮', a: '柳永' },
-    { c: '烟波不动影沉沉，碧色全无翠色深。', t: '题君山', a: '雍陶' },
-    { c: '南朝四百八十寺，多少楼台烟雨中。', t: '江南春', a: '杜牧' },
-    { c: '日暮乡关何处是，烟波江上使人愁。', t: '黄鹤楼', a: '崔颢' },
-    { c: '山气日夕佳，飞鸟相与还。', t: '饮酒', a: '陶渊明' },
-    { c: '平林漠漠烟如织，寒山一带伤心碧。', t: '菩萨蛮', a: '李白' }
-    ],
-  };
-
   // 清空展示（无天气类别或跨天时避免残留无关诗句）
   function poemClear() {
     if (poemTextEl) poemTextEl.textContent = '';
     if (poemLineEl) poemLineEl.textContent = '';
   }
+  // 按「天气类别 + 日期」在内置整诗库中稳定选取一首完整全诗
   function poemLocalMatched(cat) {
     if (!cat) return null;
-    var arr = POEM_FALLBACK[cat.name];
+    var arr = POEM_LIB[cat.name];
     if (!arr || !arr.length) return null;
+    var n = arr.length;
     var diff = poemDayDiff(todayStr());
-    var pick = arr[((diff % arr.length) + arr.length) % arr.length];
-    return { content: pick.c, origin: pick.t, author: pick.a };
+    var pick = arr[((diff % n) + n) % n];
+    return { title: pick.t, author: pick.a, paras: pick.p.slice(0) };
   }
 
-  // 候选相关性分级：0 无关 / 1 category 标签命中 / 2 正文命中类别词 / 3 正文命中放宽词 / 4 仅出处命中（不采用）
-  function poemTierOf(item, cat) {
-    if (!item || !cat) return 0;
-    if (poemHit(item.category, cat.tag)) return 1;
-    if (poemHit(item.content, cat.keys)) return 2;
-    if (poemHit(item.content, cat.loose)) return 3;
-    if (poemHit(item.origin, cat.keys) || poemHit(item.origin, cat.loose)) return 4;
-    return 0;
-  }
-
-  // 整首渲染：「今日诗词　诗句全文　· 出处 · 作者」（正文自动换行完整展示，不截断）
+  // 整首渲染：「今日诗词 + 全诗正文（按联逐行） + · 诗名 · 作者」
+  // 正文写入 pre-line 容器，换行即诗行分界，全文展示，绝不截断或省略
   function poemRender(item) {
-    if (!item) return;
-    poemTextEl.textContent = poemFlat(item.content);
+    if (!item || !poemTextEl) return;
+    var paras = (item.paras && item.paras.length)
+      ? item.paras
+      : (item.content ? [poemFlat(item.content)] : []);
+    poemTextEl.textContent = paras.join('\n');
     var tail = [];
-    if (item.origin) tail.push(String(item.origin).trim());
+    if (item.title) tail.push(String(item.title).trim());
     if (item.author) tail.push(String(item.author).trim());
-    poemLineEl.textContent = tail.length ? '· ' + tail.join(' · ') : '';
+    if (poemLineEl) poemLineEl.textContent = tail.length ? '· ' + tail.join(' · ') : '';
+  }
+
+  // 缓存结构统一为整首：{ date, cat, title, author, paras[] }
+  function poemNorm(o) {
+    if (!o || !Array.isArray(o.paras)) return null;
+    var paras = [];
+    for (var i = 0; i < o.paras.length; i++) {
+      var s = String(o.paras[i] || '').trim();
+      if (s) paras.push(s);
+    }
+    if (!paras.length) return null;
+    return { title: o.title || '', author: o.author || '', paras: paras };
   }
 
   function poemReadCache(date, catName) {
@@ -1754,8 +1716,8 @@
       var raw = localStorage.getItem(POEM_CACHE_KEY);
       if (!raw) return null;
       var o = JSON.parse(raw);
-      if (!o || o.date !== date || o.cat !== catName || !o.content) return null;
-      return { content: o.content, origin: o.origin || '', author: o.author || '' };
+      if (!o || o.date !== date || o.cat !== catName) return null;
+      return poemNorm(o);
     } catch (e) { return null; }
   }
 
@@ -1765,154 +1727,21 @@
       var raw = localStorage.getItem(POEM_CACHE_KEY);
       if (!raw) return null;
       var o = JSON.parse(raw);
-      if (!o || o.date !== date || !o.content) return null;
-      return { content: o.content, origin: o.origin || '', author: o.author || '' };
+      if (!o || o.date !== date) return null;
+      return poemNorm(o);
     } catch (e) { return null; }
   }
 
   function poemWriteCache(item, date, catName) {
+    if (!item) return;
     try {
       localStorage.setItem(POEM_CACHE_KEY, JSON.stringify({
         date: date, cat: catName,
-        content: poemFlat(item.content), origin: item.origin || '', author: item.author || '',
+        title: item.title || '', author: item.author || '',
+        paras: item.paras || [],
         ts: Date.now()
       }));
     } catch (e) {}
-  }
-
-  // 单次拉取：随机参数防缓存，含单次超时与整体预算约束
-  function poemFetchOnce(deadline) {
-    return new Promise(function (resolve, reject) {
-      if (typeof fetch !== 'function') { reject(new Error('fetch unavailable')); return; }
-      var left = deadline - Date.now();
-      if (left <= 0) { reject(new Error('budget')); return; }
-      var wait = Math.min(POEM_REQ_TIMEOUT, left);
-      var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
-      var timer = setTimeout(function () {
-        if (ctrl) { try { ctrl.abort(); } catch (e) {} }
-        reject(new Error('timeout'));
-      }, wait);
-      var url = POEM_API + '?t=' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-      fetch(url, ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' })
-        .then(function (res) {
-          if (!res || !res.ok) throw new Error('HTTP ' + (res && res.status));
-          return res.json();
-        })
-        .then(function (json) {
-          clearTimeout(timer);
-          var item = {
-            content: poemFlat(json && json.content),
-            origin: String((json && json.origin) || '').trim(),
-            author: String((json && json.author) || '').trim(),
-            category: String((json && json.category) || '').trim()
-          };
-          if (!item.content) { reject(new Error('empty')); return; }
-          resolve(item);
-        })
-        .catch(function (err) { clearTimeout(timer); reject(err); });
-    });
-  }
-
-  // 候选池：按接口限流节奏分批拉取（单窗口约 5 次），命中足够相关即提前结束
-  function poemFetchPool(cat, deadline) {
-    return new Promise(function (resolve) {
-      var cands = [];
-      var pending = 0, launched = 0, fails = 0;
-      var wStart = Date.now(), wCount = 0;
-      var finished = false, timer = null;
-
-      function finish() {
-        if (finished) return;
-        finished = true;
-        if (timer) { clearTimeout(timer); timer = null; }
-        resolve(cands);
-      }
-
-      function earlyEnough() {
-        var t1 = 0, t2 = 0;
-        for (var i = 0; i < cands.length; i++) {
-          if (cands[i].tier === 1) t1++;
-          else if (cands[i].tier === 2) t2++;
-        }
-        return t1 >= 1 || t2 >= 2;
-      }
-
-      function resetWindow() {
-        var now = Date.now();
-        if (now - wStart >= POEM_WINDOW) { wStart = now; wCount = 0; }
-      }
-
-      function exhausted() {
-        return Date.now() >= deadline || launched >= POEM_MAX_CANDIDATES || fails >= 4;
-      }
-
-      function schedule(delay) {
-        if (finished || timer) return;
-        timer = setTimeout(function () { timer = null; pump(); }, Math.max(30, delay));
-      }
-
-      function pump() {
-        if (finished) return;
-        if (earlyEnough()) { finish(); return; }
-        if (exhausted()) { if (pending === 0) finish(); return; }
-
-        var started = 0;
-        while (pending < POEM_CONCURRENCY) {
-          resetWindow();
-          if (exhausted()) break;
-          if (wCount >= POEM_PER_WINDOW) {
-            schedule(wStart + POEM_WINDOW - Date.now() + 120); // 等下一个限流窗口
-            break;
-          }
-          wCount++; pending++; launched++; started++;
-          poemFetchOnce(deadline).then(function (item) {
-            if (finished) return;
-            fails = 0;
-            item.tier = poemTierOf(item, cat);
-            cands.push(item);
-          }).catch(function (err) {
-            if (finished) return;
-            var m = String((err && err.message) || '');
-            if (m.indexOf('403') >= 0 || m.indexOf('429') >= 0) wCount = POEM_PER_WINDOW; // 本窗口额度已用尽
-            else fails++;
-          }).then(function () {
-            pending--;
-            if (finished) return;
-            if (earlyEnough()) { finish(); return; }
-            if (pending === 0 && exhausted()) { finish(); return; }
-            schedule(POEM_GAP);
-          });
-        }
-
-        if (started === 0 && pending === 0 && !timer) {
-          resetWindow();
-          var wait = wStart + POEM_WINDOW - Date.now() + 120;
-          if (wCount >= POEM_PER_WINDOW && Date.now() + wait < deadline) schedule(wait);
-          else finish();
-        }
-      }
-
-      pump();
-    });
-  }
-
-  // 从候选池按优先级取最优：tier 越小越相关，仅出处命中的候选不采用，同级多首按日期稳定选取
-  function poemPickBest(pool, cat, dateStr) {
-    if (!pool || !pool.length || !cat) return null;
-    var best = 5;
-    for (var i = 0; i < pool.length; i++) {
-      var t = pool[i].tier || 0;
-      if (t > 0 && t < best) best = t;
-    }
-    if (best > 3) return null;
-    var list = [];
-    for (var j = 0; j < pool.length; j++) {
-      if ((pool[j].tier || 0) === best) list.push(pool[j]);
-    }
-    if (!list.length) return null;
-    var diff = poemDayDiff(dateStr);
-    var pick = list[((diff % list.length) + list.length) % list.length];
-    return { content: pick.content, origin: pick.origin, author: pick.author };
   }
 
   var poemWxCode = null;
@@ -1937,25 +1766,9 @@
     var cached = poemReadCache(ds, cat.name);
     if (cached) { poemRender(cached); return; }
 
-    // 网络返回前先展示本地同类精选，避免空档
-    var localFirst = poemLocalMatched(cat);
-    if (localFirst) poemRender(localFirst);
-
-    poemState.loading = true;
-    var deadline = Date.now() + POEM_TOTAL_BUDGET;
-    poemFetchPool(cat, deadline).then(function (pool) {
-      poemState.loading = false;
-      if (poemState.date !== ds || poemState.cat !== cat.name) return; // 天气已变，丢弃过期结果
-      var hit = poemPickBest(pool, cat, ds);
-      if (hit) { poemRender(hit); poemWriteCache(hit, ds, cat.name); return; }
-      var local = poemLocalMatched(cat);
-      if (local) { poemRender(local); poemWriteCache(local, ds, cat.name); }
-    }).catch(function () {
-      poemState.loading = false;
-      if (poemState.date !== ds || poemState.cat !== cat.name) return;
-      var local = poemLocalMatched(cat);
-      if (local) { poemRender(local); poemWriteCache(local, ds, cat.name); }
-    });
+    // 直接在内置整诗库中按「今日 + 天气类别」取一整首诗：无网络依赖，必定是全诗
+    var pick = poemLocalMatched(cat);
+    if (pick) { poemRender(pick); poemWriteCache(pick, ds, cat.name); }
   }
 
   /* ================= 天气（Open-Meteo 免费接口，无需密钥） ================= */
