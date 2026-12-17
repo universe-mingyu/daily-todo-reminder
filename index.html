@@ -45,29 +45,28 @@
     background: none; border: none; box-shadow: none; border-radius: 0;
     max-width: 100%; overflow: visible;
   }
-  .poem-scroll {
+ .poem-scroll {
     display: block;
     width: 100%; max-width: 100%; min-width: 0;
     padding: 4px 2px 5px;
     overflow: visible;
     white-space: normal;
-    font-size: 11.5px; line-height: 1.75; color: #b6afa1;
+    font-size: 11.5px; line-height: 1.75; color: #8a8275;
     word-break: break-word; overflow-wrap: anywhere;
   }
   .poem-label {
     display: inline; margin-right: 8px;
-    letter-spacing: 1px; color: #bcb4a5;
+    letter-spacing: 1px; color: #968e80;
   }
-  /* 整首诗正文：按联分行，全文展示，不省略不滚动 */
   .poem-body {
     display: block; margin-top: 3px;
     white-space: pre-line;
-    letter-spacing: .6px; color: #b3ac9e;
+    letter-spacing: .6px; color: #7d7568;
     font-family: "Songti SC", "STSong", "SimSun", serif;
     word-break: break-word; overflow-wrap: anywhere;
   }
   .poem-line {
-    display: block; margin-top: 4px; white-space: normal; color: #a49d8f;
+    display: block; margin-top: 4px; white-space: normal; color: #91897b;
     font-size: 10.5px; letter-spacing: .5px;
     font-family: "Songti SC", "STSong", "SimSun", serif;
     word-break: break-word; overflow-wrap: anywhere;
@@ -504,7 +503,10 @@
 
       <div id="groups"></div>
 
-      <footer class="foot">
+     <footer class="foot">
+        <button id="exportBtn" class="btn btn-ghost" type="button">导出备份</button>
+        <button id="importBtn" class="btn btn-ghost" type="button">导入恢复</button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden />
         <button id="clearDone" class="btn btn-ghost" type="button">清空已完成</button>
         <button id="clearExpired" class="btn btn-ghost" type="button">清理过期</button>
         <button id="clearAll" class="btn btn-ghost danger" type="button">清空全部</button>
@@ -1018,7 +1020,9 @@
     'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
     '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>' +
     '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
-
+var ICON_TO_TODO = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
   function saveMemos() {
     try { localStorage.setItem(MEMO_KEY, JSON.stringify(memos)); } catch (e) { /* 静默 */ }
   }
@@ -1077,6 +1081,7 @@
       '<div class="memo-foot">' +
         '<span class="memo-time">' + esc(fmtMemoTime(m.createdAt)) + '</span>' +
         '<div class="memo-actions">' +
+          '<button class="memo-btn" data-memo="toTodo" type="button" title="转为待办" aria-label="转为待办">' + ICON_TO_TODO + '</button>' +
           '<button class="memo-btn' + (m.pinned ? ' on' : '') + '" data-memo="pin" type="button" ' +
             'title="置顶" aria-label="置顶">' + ICON_PIN + '</button>' +
           '<button class="memo-btn star' + (m.important ? ' on' : '') + '" data-memo="star" type="button" ' +
@@ -1185,7 +1190,14 @@
     }
 
     if (idx < 0) return;
-
+if (act === 'toTodo') {
+      textEl.value = memos[idx].text.slice(0, 80);
+      dateInput.value = todayStr();
+      markChip(0);
+      textEl.focus();
+      timeInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (act === 'edit') {
       editingMemoId = id;
       renderMemos();
@@ -1595,8 +1607,7 @@
       { t: '塞下曲', a: '卢纶', p: ['野幕敞琼筵，羌戎贺劳旋。', '醉和金甲舞，雷鼓动山川。'] },
       { t: '有美堂暴雨', a: '苏轼', p: ['游人脚底一声雷，满座顽云拨不开。', '天外黑风吹海立，浙东飞雨过江来。', '十分潋滟金樽凸，千杖敲铿羯鼓催。', '唤起谪仙泉洒面，倒倾鲛室泻琼瑰。'] },
       { t: '春日', a: '秦观', p: ['一夕轻雷落万丝，霁光浮瓦碧参差。', '有情芍药含春泪，无力蔷薇卧晓枝。'] },
-      { t: '十一月四日风雨大作', a: '陆游', p: ['僵卧孤村不自哀，尚思为国戍轮台。', '夜阑卧听风吹雨，铁马冰河入梦来。'] },
-      { t: '十一月四日风雨大作', a: '陆游', p: ['僵卧孤村不自哀，尚思为国戍轮台。', '夜阑卧听风吹雨，铁马冰河入梦来。'] },
+      { t: '十一月四日风雨大作', a: '陆游', p: ['僵卧孤村不自哀，尚思为国戍轮台。', '夜阑卧听风吹雨，铁马冰河入梦来。'] }
     ],
     '晴': [
       { t: '新晴野望', a: '王维', p: ['新晴原野旷，极目无氛垢。', '郭门临渡头，村树连谿口。', '白水明田外，碧峰出山后。', '农月无闲人，倾家事南亩。'] },
@@ -1612,7 +1623,7 @@
       { t: '终南山', a: '王维', p: ['太乙近天都，连山接海隅。', '白云回望合，青霭入看无。', '分野中峰变，阴晴众壑殊。', '欲投人处宿，隔水问樵夫。'] },
       { t: '黄鹤楼', a: '崔颢', p: ['昔人已乘黄鹤去，此地空余黄鹤楼。', '黄鹤一去不复返，白云千载空悠悠。', '晴川历历汉阳树，芳草萋萋鹦鹉洲。', '日暮乡关何处是？烟波江上使人愁。'] },
       { t: '早发白帝城', a: '李白', p: ['朝辞白帝彩云间，千里江陵一日还。', '两岸猿声啼不住，轻舟已过万重山。'] },
-      { t: '山行', a: '杜牧', p: ['远目寒山石径斜，白云生处有人家。', '停车坐爱枫林晚，霜叶红于二月花。'] },
+      { t: '山行', a: '杜牧', p: ['远上寒山石径斜，白云生处有人家。', '停车坐爱枫林晚，霜叶红于二月花。'] },
       { t: '寻隐者不遇', a: '贾岛', p: ['松下问童子，言师采药去。', '只在此山中，云深不知处。'] },
       { t: '望岳', a: '杜甫', p: ['岱宗夫如何？齐鲁青未了。', '造化钟神秀，阴阳割昏晓。', '荡胸生层云，决眦入归鸟。', '会当凌绝顶，一览众山小。'] },
       { t: '独坐敬亭山', a: '李白', p: ['众鸟高飞尽，孤云独去闲。', '相看两不厌，只有敬亭山。'] },
@@ -2095,6 +2106,72 @@
       remindAt: null
     }]);
   });
+ /* ================== 数据导出 / 导入备份 ================== */
+  var exportBtn = document.getElementById('exportBtn');
+  var importBtn = document.getElementById('importBtn');
+  var importFile = document.getElementById('importFile');
+
+  if (exportBtn) {
+    exportBtn.addEventListener('click', function () {
+      var backup = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        todos: todos,
+        memos: memos
+      };
+      var blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '待办与备忘录备份_' + todayStr() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  if (importBtn && importFile) {
+    importBtn.addEventListener('click', function () {
+      importFile.value = '';
+      importFile.click();
+    });
+
+    importFile.addEventListener('change', function () {
+      var file = importFile.files && importFile.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          var data = JSON.parse(e.target.result);
+          if (!data || (!Array.isArray(data.todos) && !Array.isArray(data.memos))) {
+            alert('备份文件格式不正确，请选择之前导出的 JSON 文件。');
+            return;
+          }
+          var msg = '即将导入备份数据：\n'
+            + '· 待办：' + (Array.isArray(data.todos) ? data.todos.length : 0) + ' 项\n'
+            + '· 备忘录：' + (Array.isArray(data.memos) ? data.memos.length : 0) + ' 条\n\n'
+            + '确定要覆盖当前页面上的数据吗？';
+          if (!window.confirm(msg)) return;
+
+          if (Array.isArray(data.todos)) {
+            todos = data.todos;
+            save();
+            render();
+          }
+          if (Array.isArray(data.memos)) {
+            memos = data.memos;
+            saveMemos();
+            renderMemos();
+          }
+          alert('导入恢复成功！');
+        } catch (err) {
+          alert('读取备份文件失败，请确认文件没有损坏。');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+  }
 })();
 </script>
 </body>
